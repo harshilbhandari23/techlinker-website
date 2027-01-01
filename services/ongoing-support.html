@@ -2,12 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
 <title>Ongoing support | Techlinker Solutions</title>
 <meta name="description" content="Support for employers and employees, long after the initial placement.">
 <link rel="icon" type="image/svg+xml" href="../img/icon-black.svg">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Share+Tech&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Share+Tech&display=swap" media="print" onload="this.media='all'"><!-- print: a slow font server must not hold back the loader -->
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Share+Tech&display=swap"></noscript>
 <link rel="stylesheet" href="../style.css">
 <link rel="preload" as="fetch" crossorigin href="../img/loader.svg" fetchpriority="high" media="(prefers-reduced-motion: no-preference)">
 <script src="../script.js" defer></script>
@@ -23,10 +25,10 @@ const shown = (async () => {
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     // A fresh copy for every page: browsers keep the picture in memory and would carry on its old animation, not start it again
     const art = await Promise.race([fetch(img.dataset.src).then(r => r.ok && r.blob()), wait(8000)]).catch(() => {});
-    if (art) {
-      const drawn = new Promise(r => img.onload = img.onerror = r);
-      img.src = URL.createObjectURL(art);
-      await drawn;
+    const drawn = new Promise(r => { img.onload = () => r(true); img.onerror = () => r(false); });
+    // fetch fails when the page is opened straight from a folder, but the picture itself still loads
+    img.src = art ? URL.createObjectURL(art) : `${img.dataset.src}?${Date.now()}`;
+    if (await Promise.race([drawn, wait(8000)])) {
       await new Promise(requestAnimationFrame);
       await wait(3050); // the last dots of loader.svg land at 3.02s
     }

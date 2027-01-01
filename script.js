@@ -72,23 +72,53 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     slides[now = next].classList.add('on');
   }, 5000));
 
+  // A second set of cards follows the first, so a row can jump back unseen and never runs out
+  const twice = (rail) => {
+    const cards = [...rail.children];
+    rail.append(...cards.map((c) => { const copy = c.cloneNode(true); copy.ariaHidden = true; copy.tabIndex = -1; return copy; }));
+    const step = () => cards[1].offsetLeft - cards[0].offsetLeft;
+    return { step, lap: () => step() * cards.length };
+  };
+
   // Reviews: slide on by one card, 5 seconds after they last moved. Pointing at them or tabbing into them holds them still
   const quotes = $('#quotes');
   if (quotes) {
-    // A second set follows the first, so the row can jump back unseen and never runs out
-    const cards = [...quotes.children];
-    quotes.append(...cards.map((c) => { const copy = c.cloneNode(true); copy.ariaHidden = true; return copy; }));
+    const { step, lap } = twice(quotes);
     let timer;
     const wait = () => { clearTimeout(timer); timer = setTimeout(slide, 5000); };
     const slide = () => {
       wait();
-      if (document.hidden || quotes.closest('.sec').matches(':hover, :has(:focus-visible)')) return;
-      const step = cards[1].offsetLeft - cards[0].offsetLeft, lap = step * cards.length;
-      if (quotes.scrollLeft > lap - 2) quotes.scrollTo({ left: quotes.scrollLeft - lap, behavior: 'instant' });
-      quotes.scrollBy({ left: step, behavior: 'smooth' });
+      if (document.hidden || $('dialog[open]') || quotes.closest('.sec').matches(':hover, :has(:focus-visible)')) return;
+      if (quotes.scrollLeft > lap() - 2) quotes.scrollTo({ left: quotes.scrollLeft - lap(), behavior: 'instant' });
+      quotes.scrollBy({ left: step(), behavior: 'smooth' });
     };
     quotes.addEventListener('scroll', wait);
     shown.then(wait);
+  }
+
+  // Gallery: drifts along all the time. Pointing at it, tabbing into it or opening a photo holds it still;
+  // after a swipe or an arrow it carries on from there
+  const shots = $('#shots');
+  if (shots) {
+    const SPEED = 40; // pixels a second
+    const { lap } = twice(shots), sec = shots.closest('.sec'), mouse = matchMedia('(hover: hover)');
+    let at = 0, last = 0, held = 0, frame;
+    shots.style.scrollSnapType = 'none'; // snapping would fight the drift
+    const drift = (now) => {
+      frame = requestAnimationFrame(drift);
+      const gone = Math.min(now - last, 100);
+      last = now;
+      if (now < held || $('dialog[open]') || sec.matches(':has(:focus-visible)') || (mouse.matches && sec.matches(':has(.rail:hover, .arrows:hover)'))) { at = shots.scrollLeft; return; }
+      at = (at + SPEED * gone / 1000) % lap(); // kept here, as browsers round scrollLeft
+      shots.scrollTo({ left: at, behavior: 'instant' });
+    };
+    const hold = (ms) => { held = Math.max(held, performance.now() + ms); };
+    ['pointerdown', 'wheel'].forEach((e) => sec.addEventListener(e, () => hold(2000), { passive: true }));
+    shots.addEventListener('scroll', () => { if (performance.now() < held) hold(1000); });
+    shown.then(() => new IntersectionObserver((seen) => {
+      cancelAnimationFrame(frame);
+      if (seen.at(-1).isIntersecting) frame = requestAnimationFrame(drift);
+    }).observe(shots));
   }
 
   // Openings count up from zero the first time they are seen, and always end on the exact text in the page

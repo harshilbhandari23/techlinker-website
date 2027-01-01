@@ -125,6 +125,10 @@ a:is(:hover, :focus-visible) .tile svg, a.tile:hover svg { transform: rotate(-45
 .hero > .slide.on { opacity: 1; }
 .hero > .slide:is(.on, :last-of-type) { transition: opacity 1.2s; }
 .hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(75deg, rgb(1 1 1 / .88) 10%, rgb(1 1 1 / .62) 42%, rgb(1 1 1 / .08) 75%); }
+/* Group photos: tall enough for every face to sit above the text, with the shade at the bottom only */
+.hero.group { min-height: min(clamp(480px, 50vw, 720px), 90svh); }
+.hero.group > img { object-position: 50% var(--y); }
+.hero.group::before { background: linear-gradient(0deg, rgb(1 1 1 / .92), rgb(1 1 1 / .72) 200px, transparent 380px); }
 .hero .wrap { padding-block: 136px clamp(36px, 5vw, 64px); display: flex; flex-wrap: wrap; gap: 32px; align-items: end; justify-content: space-between; }
 .hero .stackv { gap: 24px; }
 .hero .lead { max-width: 700px; }
